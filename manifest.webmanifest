@@ -1,0 +1,17 @@
+{
+  "name": "Notas de Viagem",
+  "short_name": "Notas Viagem",
+  "description": "Lançamento de notas de despesa de viagem, com leitura do QR code e funcionamento sem internet.",
+  "lang": "pt-BR",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#f3f4f2",
+  "theme_color": "#1f5c4a",
+  "icons": [
+    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "icons/maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

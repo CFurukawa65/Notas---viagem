@@ -165,6 +165,7 @@ td .ops{flex-wrap:nowrap}
 .delbar{display:flex;gap:8px;align-items:center;flex-wrap:wrap;background:var(--bad-soft);border:1px solid var(--bad);border-radius:var(--r);padding:8px 12px;font-size:13.5px}
 .delbar span{flex:1 1 160px}
 .leitura{display:flex;gap:8px;align-items:center;flex-wrap:wrap;font-size:13px;color:var(--muted)}
+.odo{display:flex;gap:6px;align-items:stretch}.odo input{flex:1;min-width:0}.odo button{flex:0 0 auto;padding:0 12px;font-size:18px}
 .leitura button{min-height:34px;padding:4px 12px;font-size:13px}
 .scanbox{position:relative;align-self:center;touch-action:none;user-select:none;-webkit-user-select:none;max-width:100%;border-radius:6px;overflow:hidden;background:var(--surface-2)}
 .scanbox canvas{display:block;max-width:100%}
@@ -201,6 +202,7 @@ td .ops{flex-wrap:nowrap}
 <input type="file" id="cam" accept="image/*" capture="environment" hidden>
 <input type="file" id="gal" accept="image/*" hidden>
 <input type="file" id="imp" accept=".json,application/json" hidden>
+<input type="file" id="odocam" accept="image/*" capture="environment" hidden>
 <input type="file" id="pdfin" accept="application/pdf,.pdf,image/*" hidden>
 <div id="sheet" class="sheet" hidden></div>
 <div id="zoom" class="zoom" hidden></div>
@@ -223,7 +225,8 @@ const dBR = iso => iso ? iso.split("-").reverse().join("/") : "";
 const dFile = iso => iso ? iso.split("-").reverse().join("-") : "";
 const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2,7);
 const MESES = ["Janeiro","Fevereiro","Março","Abril","Maio","Junho","Julho","Agosto","Setembro","Outubro","Novembro","Dezembro"];
-const VERSAO_APP = "2.0.0";
+const VERSAO_APP = "2.1.0";
+const JUST_COMB = ["Não aceita Alelo","Alelo mais caro","Alelo sem sistema"];
 const PDFJS_URL = "https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.min.js", PDFJS_WORKER = "https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.worker.min.js";
 const DIAS = ["dom","seg","ter","qua","qui","sex","sáb"];
 const UF = {11:"RO",12:"AC",13:"AM",14:"RR",15:"PA",16:"AP",17:"TO",21:"MA",22:"PI",23:"CE",24:"RN",25:"PB",26:"PE",27:"AL",28:"SE",29:"BA",31:"MG",32:"ES",33:"RJ",35:"SP",41:"PR",42:"SC",43:"RS",50:"MS",51:"MT",52:"GO",53:"DF"};
@@ -321,6 +324,7 @@ function calc(d){
   if (lim!=null && nota>lim && agua>0) auto.push("Refeição + água");
   if (lanc < nota-0.004) auto.push(`Valor da nota fiscal ${rs(nota)}, valor lançado no relatório ${rs(lanc)}`);
   if (nat.transp && d.trajeto) auto.push("Trajeto: " + d.trajeto.trim());
+  if (nat.id==="comb" && d.justComb) auto.push(d.justComb);
   const justAuto = [...auto, (d.justExtra||"").trim()].filter(Boolean).join(". ");
   const just = d.justManual!=null ? d.justManual : justAuto;
   let local = [d.estab, d.cidade].map(s=>(s||"").trim()).filter(Boolean).join(", ");
@@ -634,6 +638,50 @@ ${qr && qr.chave ? "A chave de acesso lida no QR code é " + qr.chave + "." : ""
   return await S.sample.json(prompt, {images:[blob], modelTier:"default"});
 }
 
+/* ============ leitura do odômetro pela foto ============ */
+function ultimoOdometro(d){
+  let best=null;
+  for(const x of S.todas){ if(x.id===d.id || x.veiculo!==d.veiculo) continue; const v=parseInt(x.odometro,10); if(!(v>0)) continue;
+    if(d.data && x.data && x.data>d.data) continue;
+    if(!best || (x.data||"")>(best.data||"") || ((x.data||"")===(best.data||"") && v>best.v)) best={v,data:x.data}; }
+  return best;
+}
+function escolherKm(txt){
+  const nums=(String(txt).match(/\d[\d.\s]{2,9}\d/g)||[]).map(t=>t.replace(/\D/g,"")).filter(t=>t.length>=3 && t.length<=7);
+  if(!nums.length) return 0;
+  nums.sort((a,b)=>b.length-a.length); return parseInt(nums[0],10)||0;
+}
+async function odoPorOCR(file){
+  const {im,u}=await loadImg(file);
+  try{
+    const c=prepOCR(im); const w=await getTess();
+    await w.setParameters({tessedit_char_whitelist:"0123456789 .", tessedit_pageseg_mode:"11"});
+    try{ const r=await w.recognize(c); return escolherKm(r.data.text); }
+    finally{ await w.setParameters({tessedit_char_whitelist:"", tessedit_pageseg_mode:"3"}); }
+  } finally { URL.revokeObjectURL(u); }
+}
+async function lerOdometro(file, d){
+  d._odo="run"; d._odoMsg="Lendo o odômetro da foto…"; renderSheet();
+  let v=0, fonte="", falha="";
+  try{
+    if(srvOk() && navigator.onLine!==false){
+      try{ const {im,u}=await loadImg(file); const img=toCanvas(im,1600).toDataURL("image/jpeg",0.85); URL.revokeObjectURL(u);
+        const r=await srv("odometro",{imagem:img},90000); v=parseInt(String(r.km??"").replace(/\D/g,""),10)||0; fonte="OpenAI"; if(!v) falha=r.observacao||"";
+      }catch(e){ falha=(e&&e.msg)||""; }
+    }
+    if(!v){ v=await odoPorOCR(file); fonte="leitura no aparelho"; }
+  }catch(e){ v=0; }
+  if(S.draft!==d) return;
+  if(v>0){
+    d.odometro=String(v);
+    const ult=ultimoOdometro(d);
+    if(ult && v<ult.v){ d._odo="warn"; d._odoMsg=`Lido ${km(v)} (${fonte}), menor que o último registro deste veículo (${km(ult.v)}). Confira o valor.`; }
+    else if(ult && v-ult.v>5000){ d._odo="warn"; d._odoMsg=`Lido ${km(v)} (${fonte}), ${km(v-ult.v)} a mais que o último registro. Confira o valor.`; }
+    else { d._odo="ok"; d._odoMsg=`Lido ${km(v)} (${fonte}). Confira antes de salvar.`; }
+  } else { d._odo="bad"; d._odoMsg="Não consegui ler o odômetro"+(falha?` (${falha})`:"")+". Tire outra foto mais de perto ou digite o valor."; }
+  renderSheet();
+}
+
 /* ============ servidor (Apps Script) e fila de pendentes ============ */
 const SRV = { busy:false, prog:"" };
 function srvOk(){ return !!(S.cfg && S.cfg.srvUrl && S.cfg.srvCodigo); }
@@ -796,7 +844,7 @@ function aplicarHistorico(d){ const h=d.cnpj && S.cfg.locais && S.cfg.locais[d.c
 
 /* ============ fluxo de captura ============ */
 function novoDraft(){ return { id:uid(), criado:Date.now(), nat:"", data:"", hora:"", estab:"", cidade:"", valor:"", temAgua:false, valorAgua:"",
-    veiculo:S.cfg.veiculos[0]?.id||"", odometro:"", transpTipo:"", trajeto:"", justExtra:"", chave:"", foto:null, fw:0, fh:0,
+    veiculo:S.cfg.veiculos[0]?.id||"", odometro:"", justComb:"", transpTipo:"", trajeto:"", justExtra:"", chave:"", foto:null, fw:0, fh:0,
     cnpj:"", pessoas:1, acomp:"", valorManual:"", justManual:null, docA4:null, _novo:true }; }
 function novoManual(){ const d=novoDraft(); d.data=new Date().toLocaleDateString("sv"); S.draft=d; S.confirmDel=false; renderSheet(); }
 async function anexarFoto(file){
@@ -1060,7 +1108,9 @@ function renderSheet(){
     ${nat.limite?`<div class="row"><label class="chk"><input type="checkbox" id="f-agua" data-k="temAgua" ${d.temAgua?"checked":""}> Nota inclui água</label>
       ${d.temAgua?`<label class="f">Valor da água (R$)<input id="f-vag" data-k="valorAgua" inputmode="decimal" class="num" value="${esc(d.valorAgua)}"></label>`:"<span></span>"}</div>`:""}
     ${nat.veic?`<div class="row"><label class="f">Veículo<select id="f-veic" data-k="veiculo">${S.cfg.veiculos.map(v=>`<option value="${v.id}" ${v.id===d.veiculo?"selected":""}>${esc(v.modelo)} · ${esc(v.placa)}</option>`).join("")}</select></label>
-      <label class="f">Odômetro (km)${nat.odoObrig?"":" · opcional"}<input id="f-odo" data-k="odometro" inputmode="numeric" class="num" value="${esc(d.odometro)}" placeholder="45320"></label></div>`:""}
+      <label class="f">Odômetro (km)${nat.odoObrig?"":" · opcional"}<span class="odo"><input id="f-odo" data-k="odometro" inputmode="numeric" class="num" value="${esc(d.odometro)}" placeholder="45320"><button type="button" data-act="odofoto" id="btn-odo" aria-label="Fotografar o odômetro" title="Fotografar o odômetro" ${d._odo==="run"?"disabled":""}>📷</button></span></label></div>
+      ${d._odo?`<div class="leitura"><span class="dot ${d._odo}"></span><span id="odo-txt">${esc(d._odoMsg||"")}</span></div>`:""}`:""}
+    ${nat.id==="comb"?`<label class="f">Justificativa do abastecimento<select id="f-jcomb" data-k="justComb"><option value="">Nenhuma</option>${JUST_COMB.map(t=>`<option ${t===d.justComb?"selected":""}>${t}</option>`).join("")}</select></label>`:""}
     <div class="preview"><span class="k">Como entra no relatório</span>
       <div><b>${esc(c.local||"—")}</b></div>
       <div class="num">${esc(c.natTxt)} · ${rs(c.lanc)}${c.lanc<c.nota-0.004?` <span class="muted">(nota ${rs(c.nota)})</span>`:""}</div>
@@ -1094,7 +1144,7 @@ function validar(d){
 async function salvar(){
   const d=S.draft; const e=validar(d);
   if(e.length && d.pend!=="fila"){ $("#err").innerHTML=`<div class="alert bad">Para salvar, ${esc(e.join(", "))}.</div>`; return; }
-  const rec={}; for(const k of ["id","criado","nat","data","hora","estab","cidade","valor","temAgua","valorAgua","veiculo","odometro","transpTipo","trajeto","justExtra","chave","cnpj","foto","fw","fh","exemplo","pessoas","acomp","valorManual","justManual","docA4","ordem","relId","qrRaw","procMsg","tent","origem"]) rec[k]=d[k];
+  const rec={}; for(const k of ["id","criado","nat","data","hora","estab","cidade","valor","temAgua","valorAgua","veiculo","odometro","justComb","transpTipo","trajeto","justExtra","chave","cnpj","foto","fw","fh","exemplo","pessoas","acomp","valorManual","justManual","docA4","ordem","relId","qrRaw","procMsg","tent","origem"]) rec[k]=d[k];
   rec.pend = e.length ? "fila" : null;
   rec.relId = rec.relId || S.cfg.atual;
   if(!d._novo){ const old=S.desp.find(x=>x.id===d.id); if(old && old.data!==d.data) rec.ordem=null; }
@@ -1479,6 +1529,7 @@ document.addEventListener("click", async ev=>{
   else if(a==="recalc"){ S.draft.valorManual=""; renderSheet(); }
   else if(a==="rejust"){ S.draft.justManual=null; renderSheet(); }
   else if(a==="attach"){ S.attach=true; $("#pdfin").click(); }
+  else if(a==="odofoto"){ $("#odocam").click(); }
   else if(a==="manual"){ novoManual(); }
   else if(a==="pdf-in"){ S.attach=false; $("#pdfin").click(); }
   else if(a==="dicaok"){ S.cfg.dicaInstalar=false; await putCfg(S.cfg); render(); }
@@ -1536,6 +1587,7 @@ window.addEventListener("resize", ()=>{ if(S.scan){ const cv=$("#scancv"); if(cv
 $("#zoom").addEventListener("click",()=>{ $("#zoom").hidden=true; $("#zoom").innerHTML=""; });
 for(const id of ["cam","gal"]) $("#"+id).addEventListener("change", e=>{ const f=e.target.files[0]; e.target.value=""; if(S.attach){ S.attach=false; anexarFoto(f); } else onPhoto(f); });
 window.addEventListener("focus",()=>{ setTimeout(()=>{ S.attach=false; },1500); });
+$("#odocam").addEventListener("change", e=>{ const f=e.target.files[0]; e.target.value=""; if(f && S.draft) lerOdometro(f, S.draft); });
 $("#pdfin").addEventListener("change", e=>{ const f=e.target.files[0]; e.target.value=""; onArquivo(f); });
 $("#imp").addEventListener("change", e=>{ const f=e.target.files[0]; e.target.value=""; if(f) importarBackup(f); });
 

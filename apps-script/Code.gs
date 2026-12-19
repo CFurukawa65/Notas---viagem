@@ -31,6 +31,7 @@ function doPost(e) {
     switch (req.acao) {
       case 'ping':   return json_({ ok: true, usuario: usuario, openai: !!prop_('OPENAI_API_KEY') });
       case 'nota':   limitar_(usuario); return json_(lerNota_(req));
+      case 'odometro': limitar_(usuario); return json_(lerOdometro_(req));
       case 'backup': return json_(salvarBackup_(usuario, req));
       case 'listar': return json_(listarBackups_(usuario));
       case 'baixar': return json_(baixarBackup_(usuario, req.id));
@@ -221,6 +222,22 @@ function openaiImagem_(dataUrl, naturezas, chave) {
     { type: 'text', text: prompt },
     { type: 'image_url', image_url: { url: dataUrl, detail: 'high' } }
   ] }]);
+}
+
+/** Lê a quilometragem total do painel na foto do odômetro. */
+function lerOdometro_(req) {
+  const img = String(req.imagem || '');
+  if (img.indexOf('data:image/') !== 0) throw erro_('Foto do odômetro não recebida.');
+  const prompt = 'A imagem é a foto do painel de um carro ou caminhonete. Leia a quilometragem TOTAL do odômetro (ODO), em km.\n' +
+    'Ignore o hodômetro parcial (TRIP, TRIP A, TRIP B), a autonomia, o consumo médio, a hora, a temperatura e o velocímetro.\n' +
+    'Ignore casas decimais de odômetros mecânicos (o último dígito em cor diferente). ' +
+    'Responda SOMENTE com um objeto JSON: {"km": número inteiro ou null, "legivel": true|false, "observacao": "curta, só se houver dúvida"}';
+  const r = openai_([{ role: 'user', content: [
+    { type: 'text', text: prompt },
+    { type: 'image_url', image_url: { url: img, detail: 'high' } }
+  ] }]);
+  const km = parseInt(String(r && r.km != null ? r.km : '').replace(/\D/g, ''), 10);
+  return { ok: true, km: km > 0 && r.legivel !== false ? km : null, observacao: String((r && r.observacao) || '').slice(0, 200) };
 }
 
 function openaiTexto_(texto, naturezas) {

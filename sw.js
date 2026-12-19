@@ -1,5 +1,5 @@
 /* Service worker do Notas de Viagem: guarda o app e as bibliotecas no celular para abrir sem internet. */
-const VERSAO = "nv-2.0.0";
+const VERSAO = "nv-2.1.0";
 const APP = ["./", "./index.html", "./manifest.webmanifest", "./icons/icon-192.png", "./icons/icon-512.png", "./icons/maskable-512.png", "./icons/apple-touch-icon.png"];
 const LIBS = [
   "https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.js",

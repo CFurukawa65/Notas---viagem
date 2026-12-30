@@ -19,7 +19,7 @@ O app tem duas partes:
 
 1. No repositório, abra **Settings > Pages**.
 2. Em **Source**, escolha **Deploy from a branch**, branch **main**, pasta **/ (root)**, e salve.
-3. Em 1 a 2 minutos o app fica em `https://<seu-usuario>.github.io/notas-viagem/`.
+3. Em 1 a 2 minutos o app fica em `https://cfurukawa65.github.io/Notas---viagem/`.
 
 ## 2. Criar o servidor no Apps Script
 
@@ -43,7 +43,7 @@ Ao mudar o código do servidor depois, use **Implantar > Gerenciar implantaçõe
 ## 3. Instalar no celular
 
 1. Abra o link de configuração (o que a função `gerarCodigo` mostrou):
-   `https://<seu-usuario>.github.io/notas-viagem/#srv=<URL do Apps Script>&cod=<código>`
+   `https://cfurukawa65.github.io/Notas---viagem/#srv=<URL do Apps Script>&cod=<código>`
    Ou abra o app normal e preencha URL e código em **Premissas > Servidor de leitura**. Toque em **Testar conexão**.
 2. Instale:
    - **Android (Chrome):** menu ⋮ > **Instalar app** (ou Adicionar à tela inicial).

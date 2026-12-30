@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><style>[hidden]{display:none!important}body{margin:0}img{max-width:100%}</style></head><body>
+<html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><style>[hidden]{display:none!important}body{margin:0}img{max-width:100%}</style>
 <title>Notas de Viagem</title>
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#1f5c4a">
@@ -191,6 +191,7 @@ td .ops{flex-wrap:nowrap}
 .toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(76px + env(safe-area-inset-bottom,0px));z-index:50;background:var(--fg);color:var(--bg);padding:10px 16px;border-radius:999px;font-size:14px;max-width:calc(100% - 32px);text-align:center}
 @media (max-width:420px){.row{grid-template-columns:1fr}.nat .opts{grid-template-columns:1fr}.veh{grid-template-columns:1fr 1fr}.veh button{grid-column:1/-1}}
 </style>
+</head><body>
 
 <div class="wrap" id="app"></div>
 <nav class="tabs" role="tablist" id="tabs">
@@ -225,7 +226,7 @@ const dBR = iso => iso ? iso.split("-").reverse().join("/") : "";
 const dFile = iso => iso ? iso.split("-").reverse().join("-") : "";
 const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2,7);
 const MESES = ["Janeiro","Fevereiro","Março","Abril","Maio","Junho","Julho","Agosto","Setembro","Outubro","Novembro","Dezembro"];
-const VERSAO_APP = "2.1.0";
+const VERSAO_APP = "2.1.1";
 const JUST_COMB = ["Não aceita Alelo","Alelo mais caro","Alelo sem sistema"];
 const PDFJS_URL = "https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.min.js", PDFJS_WORKER = "https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.worker.min.js";
 const DIAS = ["dom","seg","ter","qua","qui","sex","sáb"];

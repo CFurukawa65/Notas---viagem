@@ -66,3 +66,4 @@ Para cada pessoa: rode `gerarCodigo`, crie a propriedade `USUARIO_<nome>` com o 
 4. NF-e modelo 55 (DANFE em folha A4) não tem QR code: no Android o app tenta ler o código de barras; os campos vêm da foto.
 
 Para testar a leitura de um estado, cole a URL de um QR code real na função `testarSefaz` do Apps Script e execute.
+Atualizado
